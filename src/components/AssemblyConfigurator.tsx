@@ -51,8 +51,6 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
   const [indicatorStep, setIndicatorStep] = useState<StepId>(initial.activeStep)
   const [selections, setSelections] = useState<SelectionsMap>(initial.selections)
   const [pricedSelections, setPricedSelections] = useState<SelectionsMap>(initial.selections)
-  const [viewerAnimKey, setViewerAnimKey] = useState(0)
-  const [searchQuery, setSearchQuery] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false)
   const [quantity, setQuantity] = useState(initial.quantity)
@@ -62,6 +60,13 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
   const [editingQty, setEditingQty] = useState(false)
   const [qtyDropdownOpen, setQtyDropdownOpen] = useState(false)
   const [mobileBreakdownOpen, setMobileBreakdownOpen] = useState(false)
+  const [mobileDetailProduct, setMobileDetailProduct] = useState<AssemblyProduct | null>(null)
+  const [hoveredProduct, setHoveredProduct] = useState<{
+    product: AssemblyProduct
+    top: number
+  } | null>(null)
+  const hoverCloseTimerRef = useRef<number | null>(null)
+  const catalogContainerRef = useRef<HTMLDivElement | null>(null)
   const [slideDirection, setSlideDirection] = useState<'forward' | 'backward'>('forward')
   const prevStepIdxRef = useRef<number>(
     ASSEMBLY_STEPS.findIndex((s) => s.id === initial.activeStep)
@@ -256,20 +261,9 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
     [activeStep]
   )
 
-  const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    if (!q) return allStepProducts
-    return allStepProducts.filter(
-      (p) =>
-        p.sku.toLowerCase().includes(q) ||
-        p.name.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q)
-    )
-  }, [allStepProducts, searchQuery])
-
   const displayedProducts = useMemo(
-    () => filteredProducts.slice(0, visibleCount),
-    [filteredProducts, visibleCount]
+    () => allStepProducts.slice(0, visibleCount),
+    [allStepProducts, visibleCount]
   )
 
   // Ordered BOM entries (driven by pricedSelections so prices/BOM update in step 4)
@@ -301,13 +295,6 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
     [bomEntries]
   )
 
-  const laborCost = useMemo(
-    () => Number((bomEntries.length * 0.5).toFixed(2)),
-    [bomEntries]
-  )
-
-  const totalPerUnit = unitCost + laborCost
-
   const nextEnabledStep = useMemo(() => {
     const currentIdx = ASSEMBLY_STEPS.findIndex((s) => s.id === activeStep)
     for (let i = currentIdx + 1; i < ASSEMBLY_STEPS.length; i++) {
@@ -322,7 +309,6 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
     clearTransitionTimers()
     setIndicatorStep(stepId)
     setActiveStep(stepId)
-    setSearchQuery('')
     setVisibleCount(PAGE_SIZE)
   }
 
@@ -342,10 +328,9 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
       delete nextSelections[ASSEMBLY_STEPS[i].id]
     }
 
-    // Update viewer, preview, SKU, and costs immediately; user clicks Continue Build to advance
+    // Update preview, SKU, and cost immediately; user clicks Continue Build to advance
     setSelections(nextSelections)
     setPricedSelections(nextSelections)
-    setViewerAnimKey((k) => k + 1)
     setAddedBanner(null)
 
     if (product.variations && product.variations.length > 0) {
@@ -372,10 +357,9 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
       },
     }
 
-    // Update viewer, preview, and SKU immediately; user clicks Continue Build to advance
+    // Update preview and SKU immediately; user clicks Continue Build to advance
     setSelections(nextSelections)
     setPricedSelections(nextSelections)
-    setViewerAnimKey((k) => k + 1)
   }
 
   const handleRemoveStep = (stepId: StepId) => {
@@ -401,7 +385,6 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
     setIndicatorStep(target)
     const t = window.setTimeout(() => {
       setActiveStep(target)
-      setSearchQuery('')
       setVisibleCount(PAGE_SIZE)
     }, 240)
     transitionTimersRef.current = [t]
@@ -410,9 +393,9 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
   const handleAddToCart = () => {
     if (bomEntries.length === 0) return
     const validQty = Math.max(1, quantity)
-    onAddToCart(validQty, catalogNumber, totalPerUnit)
+    onAddToCart(validQty, catalogNumber, unitCost)
     setAddedBanner(
-      `Added ${validQty} × ${catalogNumber} ($${(totalPerUnit * validQty).toFixed(2)}) to cart.`
+      `Added ${validQty} × ${catalogNumber} ($${(unitCost * validQty).toFixed(2)}) to cart.`
     )
   }
 
@@ -423,48 +406,35 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
     setTimeout(() => setCopiedSku(false), 1500)
   }
 
+  const handleHoverEnter = (product: AssemblyProduct, rowEl: HTMLElement) => {
+    if (hoverCloseTimerRef.current) {
+      window.clearTimeout(hoverCloseTimerRef.current)
+      hoverCloseTimerRef.current = null
+    }
+    const containerEl = catalogContainerRef.current
+    const top = containerEl
+      ? Math.max(0, Math.min(rowEl.offsetTop - (rowEl.parentElement?.scrollTop ?? 0), 220))
+      : 0
+    setHoveredProduct({ product, top })
+  }
+
+  const handleHoverLeave = () => {
+    hoverCloseTimerRef.current = window.setTimeout(() => {
+      setHoveredProduct(null)
+    }, 120)
+  }
+
   const currentSelection = selections[activeStep]
 
   const renderProductList = (isMobile = false) => (
     <div className="flex flex-col h-full">
-      {/* Search Bar */}
-      <div className="relative mb-3">
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => {
-            setSearchQuery(e.target.value)
-            setVisibleCount(PAGE_SIZE)
-          }}
-          placeholder={`Search ${allStepProducts.length} ${activeStepDef.shortLabel.toLowerCase()} by SKU or name...`}
-          className="w-full h-[40px] pl-9 pr-3 text-[13px] rounded-lg border border-[#ccc] bg-white text-slate-800 placeholder:text-slate-800/70 focus:outline-none focus:border-[#F5913B]"
-        />
-        <svg
-          className="w-4 h-4 text-slate-800 absolute left-3 top-3 pointer-events-none"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
-      </div>
-
-      <div className="flex items-center justify-between text-[12px] text-slate-800 mb-2">
-        <span>
-          Showing {displayedProducts.length} of {filteredProducts.length} products
-        </span>
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => setSearchQuery('')}
-            className="text-[#F5913B] hover:underline cursor-pointer bg-transparent border-0 p-0 text-[12px]"
-          >
-            Clear search
-          </button>
-        )}
-      </div>
+      {isMobile && (
+        <div className="flex items-center justify-between text-[12px] text-slate-800 mb-2">
+          <span>
+            Showing {displayedProducts.length} of {allStepProducts.length}
+          </span>
+        </div>
+      )}
 
       {/* Product Rows */}
       <div
@@ -473,117 +443,92 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
           slideDirection === 'forward'
             ? 'animate-catalog-forward'
             : 'animate-catalog-backward'
-        } ${isMobile ? 'flex-1' : 'h-[320px]'}`}
+        } ${isMobile ? 'flex-1' : 'h-[415px]'}`}
       >
-        {displayedProducts.length === 0 ? (
-          <div className="p-6 text-center text-[13px] text-slate-500">
-            No matching products found for "{searchQuery}".
-          </div>
-        ) : (
-          displayedProducts.map((product) => {
-            const isSelected = currentSelection?.product.id === product.id
-            const isOutOfStock = Boolean(product.outOfStock)
-            return (
-              <div
-                key={product.id}
-                role="button"
-                tabIndex={isOutOfStock ? -1 : 0}
-                aria-disabled={isOutOfStock}
-                onClick={() => {
-                  if (isOutOfStock) return
+        {displayedProducts.map((product) => {
+          const isSelected = currentSelection?.product.id === product.id
+          const isOutOfStock = Boolean(product.outOfStock)
+          return (
+            <div
+              key={product.id}
+              role="button"
+              tabIndex={isOutOfStock ? -1 : 0}
+              aria-disabled={isOutOfStock}
+              onMouseEnter={(e) => {
+                if (!isMobile) handleHoverEnter(product, e.currentTarget)
+              }}
+              onMouseLeave={() => {
+                if (!isMobile) handleHoverLeave()
+              }}
+              onClick={() => {
+                if (isOutOfStock) return
+                handleSelectProduct(product)
+                if (isMobile) {
+                  setMobileSheetOpen(false)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (isOutOfStock) return
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
                   handleSelectProduct(product)
                   if (isMobile) {
                     setMobileSheetOpen(false)
                   }
-                }}
-                onKeyDown={(e) => {
-                  if (isOutOfStock) return
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    handleSelectProduct(product)
-                    if (isMobile) {
-                      setMobileSheetOpen(false)
-                    }
-                  }
-                }}
-                className={`w-full text-left p-2.5 flex items-center gap-3 transition-colors ${
-                  isOutOfStock
-                    ? 'bg-slate-100 opacity-80 cursor-not-allowed'
-                    : isSelected
-                    ? 'bg-[#fff6ee] ring-1 ring-inset ring-[#F5913B] cursor-pointer'
-                    : 'bg-white hover:bg-slate-50 cursor-pointer'
-                }`}
-              >
-                <img
-                  src={product.image}
-                  alt={product.sku}
-                  loading="lazy"
-                  className="w-11 h-11 rounded border border-slate-200 object-contain bg-white shrink-0 p-0.5"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-[13px] text-[#333e48]">
-                      {product.sku}
-                    </span>
-                    {isOutOfStock && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">
-                        Out of Stock
-                      </span>
-                    )}
-                    {product.stepId === 'brackets' && (
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                          product.requiresInsert
-                            ? 'bg-[#fff3e6] text-[#b45309]'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {product.requiresInsert ? 'Uses Insert' : 'No Insert'}
-                      </span>
-                    )}
-                    {product.variations && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#eef2f6] text-[#1e3a5f] font-semibold">
-                        {product.variations.length} options
-                      </span>
-                    )}
-                  </div>
-                  <p className={`text-[12px] truncate m-0 ${isOutOfStock ? 'text-slate-600' : 'text-slate-800'}`}>
-                    {product.description}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-semibold text-[13px] text-slate-800">
-                    ${product.price.toFixed(2)}
+                }
+              }}
+              className={`w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 transition-colors ${
+                isOutOfStock
+                  ? 'bg-slate-100 opacity-80 cursor-not-allowed'
+                  : isSelected
+                  ? 'bg-[#fff6ee] ring-1 ring-inset ring-[#F5913B] cursor-pointer'
+                  : 'bg-white hover:bg-slate-50 cursor-pointer'
+              }`}
+            >
+              <span className="font-bold text-[13px] text-slate-800">
+                {product.sku}
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {product.variations && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#eef2f6] text-[#1e3a5f] font-semibold">
+                    {product.variations.length} options
                   </span>
-                  <a
-                    href={product.productUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={`View ${product.sku} details`}
-                    aria-label={`View ${product.sku} product page`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="p-1 rounded text-slate-800 hover:text-[#F5913B] hover:bg-slate-100 transition-colors"
+                )}
+                {isOutOfStock && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">
+                    Out of Stock
+                  </span>
+                )}
+                {isMobile && (
+                  <button
+                    type="button"
+                    aria-label={`View ${product.sku} details`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setMobileDetailProduct(product)
+                    }}
+                    className="p-1 rounded-full text-slate-800 hover:bg-slate-200/70 bg-transparent border-0 cursor-pointer"
                   >
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                      <polyline points="15 3 21 3 21 9" />
-                      <line x1="10" y1="14" x2="21" y2="3" />
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="16" x2="12" y2="12" />
+                      <line x1="12" y1="8" x2="12.01" y2="8" />
                     </svg>
-                  </a>
-                </div>
+                  </button>
+                )}
               </div>
-            )
-          })
-        )}
+            </div>
+          )
+        })}
 
-        {visibleCount < filteredProducts.length && (
+        {visibleCount < allStepProducts.length && (
           <div className="p-2.5 text-center bg-slate-50">
             <button
               type="button"
               onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
               className="text-[12px] font-semibold text-[#F5913B] hover:underline cursor-pointer bg-transparent border-0"
             >
-              Load more ({filteredProducts.length - visibleCount} remaining)
+              Load more ({allStepProducts.length - visibleCount} remaining)
             </button>
           </div>
         )}
@@ -669,7 +614,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                 aria-selected={isActive}
                 disabled={!state.enabled}
                 onClick={() => handleTabSelect(step.id)}
-                className={`relative z-10 snap-start shrink-0 min-w-fit lg:min-w-0 rounded-lg border px-2 py-1.5 text-left transition-colors duration-200 flex flex-col justify-between min-h-[54px] ${
+                className={`relative z-10 snap-start shrink-0 min-w-fit lg:min-w-0 rounded-lg border px-2 py-1.5 text-left transition-colors duration-200 flex flex-col justify-start min-h-[64px] ${
                   !state.enabled
                     ? 'bg-slate-100 border-slate-300 text-slate-600 cursor-not-allowed'
                     : isActive
@@ -690,21 +635,23 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                   )}
                 </div>
 
-                <div className="font-['Montserrat'] font-semibold text-[9.5px] xl:text-[10px] leading-[1.15] tracking-[-0.02em] whitespace-nowrap mt-0.5">
+                <div className="font-['Montserrat'] font-semibold text-[9.5px] xl:text-[10px] leading-[1.15] tracking-[-0.02em] whitespace-nowrap mt-1">
                   {step.label}
                 </div>
 
-                {displaySku && (
-                  <span
-                    className={`mt-1 inline-block self-start text-[9.5px] font-bold px-1.5 py-0.5 rounded leading-none ${
-                      isActive
-                        ? 'bg-white text-[#F5913B]'
-                        : 'bg-[#eef2f6] text-[#1e3a5f]'
-                    }`}
-                  >
-                    {displaySku}
-                  </span>
-                )}
+                <div className="mt-1 h-[17px] flex items-center">
+                  {displaySku && (
+                    <span
+                      className={`inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded leading-none animate-sku-badge ${
+                        isActive
+                          ? 'bg-white text-[#F5913B]'
+                          : 'bg-[#eef2f6] text-[#1e3a5f]'
+                      }`}
+                    >
+                      {displaySku}
+                    </span>
+                  )}
+                </div>
               </button>
             )
           })}
@@ -713,246 +660,246 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
 
       {/* Main Configurator Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
-        {/* LEFT COLUMN (Desktop Search + Part Viewer + Variations) */}
-        <div className="lg:col-span-5 space-y-3.5">
-          {/* Selected Part Viewer Card */}
-          <div className="rounded-xl border border-[#ddd] bg-white p-3.5 shadow-xs">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#F5913B]">
-                {activeStepDef.label} Viewer
-              </span>
-              {currentSelection && (
-                <button
-                  type="button"
-                  onClick={() => handleRemoveStep(activeStep)}
-                  title="Remove from build"
-                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-rose-600 hover:text-rose-700 bg-transparent border-0 p-0 cursor-pointer"
-                >
-                  <span>Remove</span>
-                  <span>×</span>
-                </button>
-              )}
-            </div>
-
-            {currentSelection ? (
-              <div key={viewerAnimKey} className="flex items-start gap-3 animate-viewer-pop">
-                <img
-                  src={
-                    currentSelection.product.variations?.find(
-                      (v) => v.code === currentSelection.variationCode
-                    )?.image ?? currentSelection.product.image
-                  }
-                  alt={currentSelection.product.sku}
-                  className="w-20 h-20 rounded-lg border border-slate-200 object-contain bg-white p-1 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[15px] text-[#333e48]">
-                      {currentSelection.product.sku}
-                      {currentSelection.variationCode
-                        ? `-${currentSelection.variationCode}`
-                        : ''}
-                    </span>
-                  </div>
-                  <p className="text-[12.5px] text-slate-800 mt-1 mb-0 leading-snug">
-                    {currentSelection.product.description}
-                  </p>
-                  <a
-                    href={currentSelection.product.productUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-800 hover:text-[#F5913B] underline mt-1.5 transition-colors"
-                  >
-                    <span>View product details</span>
-                    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                      <polyline points="15 3 21 3 21 9" />
-                      <line x1="10" y1="14" x2="21" y2="3" />
-                    </svg>
-                  </a>
-                </div>
-              </div>
-            ) : (
-              <div className="py-4 text-center text-[13px] text-slate-800">
-                Select a product from{' '}
-                <strong className="text-slate-900">{activeStepDef.shortLabel}</strong>{' '}
-                to add it to the assembly.
-              </div>
-            )}
-
-            {/* Variation Selector (A/B/C or UP/DOWN) */}
-            {currentSelection?.product.variations && (
-              <div
-                className={`mt-4 pt-3 border-t border-slate-100 rounded-lg px-2.5 pb-2.5 -mx-2.5 ${
-                  variationFlash ? 'animate-variation-attention' : ''
-                }`}
-              >
-                <div className="text-[11px] font-bold uppercase tracking-wide text-[#333e48] mb-2">
-                  {currentSelection.product.variationLabel || 'CHOOSE VARIATION'}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {currentSelection.product.variations.map((v) => {
-                    const activeVar = currentSelection.variationCode === v.code
-                    return (
-                      <button
-                        key={v.code}
-                        type="button"
-                        onClick={() => handleSelectVariation(activeStep, v.code)}
-                        className={`px-4 py-1.5 rounded-md font-bold text-[13px] border transition-colors cursor-pointer ${
-                          activeVar
-                            ? 'bg-[#1e3a5f] border-[#1e3a5f] text-white shadow-xs'
-                            : 'bg-white border-slate-300 text-[#333e48] hover:border-[#1e3a5f]'
-                        }`}
-                      >
-                        {v.label}
-                      </button>
-                    )
-                  })}
-                </div>
-                {currentSelection.product.variationNote && (
-                  <p className="text-[11px] font-semibold text-slate-800 mt-2 mb-0">
-                    {currentSelection.product.variationNote}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Mobile: Inline Search + Top Quick-Pick Products + Browse All Trigger */}
-            <div className="mt-3 pt-3 border-t border-slate-100 lg:hidden space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[12px] font-bold text-slate-800">
-                  {activeStepDef.shortLabel} ({allStepProducts.length} products)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setMobileSheetOpen(true)}
-                  className="text-[12px] font-semibold text-[#F5913B] hover:underline bg-transparent border-0 p-0 cursor-pointer"
-                >
-                  Browse all →
-                </button>
-              </div>
-
-              <div className="relative">
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value)
-                    setVisibleCount(PAGE_SIZE)
-                  }}
-                  placeholder={`Search ${allStepProducts.length} ${activeStepDef.shortLabel.toLowerCase()}...`}
-                  className="w-full h-[38px] pl-9 pr-3 text-[13px] rounded-lg border border-[#ccc] bg-white text-slate-800 placeholder:text-slate-800/70 focus:outline-none focus:border-[#F5913B]"
-                />
-                <svg
-                  className="w-4 h-4 text-slate-800 absolute left-3 top-2.5 pointer-events-none"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="m21 21-4.3-4.3" />
-                </svg>
-              </div>
-
-              <div className="rounded-lg border border-[#e5e7eb] divide-y divide-[#f1f5f9] bg-white overflow-hidden">
-                {filteredProducts.length === 0 ? (
-                  <div className="p-4 text-center text-[12px] text-slate-800">
-                    No matching products for "{searchQuery}".
-                  </div>
-                ) : (
-                  filteredProducts.slice(0, 4).map((product) => {
-                    const isSelected = currentSelection?.product.id === product.id
-                    const isOutOfStock = Boolean(product.outOfStock)
-                    return (
-                      <div
-                        key={product.id}
-                        role="button"
-                        tabIndex={isOutOfStock ? -1 : 0}
-                        aria-disabled={isOutOfStock}
-                        onClick={() => {
-                          if (!isOutOfStock) handleSelectProduct(product)
-                        }}
-                        onKeyDown={(e) => {
-                          if (isOutOfStock) return
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            handleSelectProduct(product)
-                          }
-                        }}
-                        className={`w-full text-left p-2.5 flex items-center gap-2.5 transition-colors ${
-                          isOutOfStock
-                            ? 'bg-slate-100 opacity-80 cursor-not-allowed'
-                            : isSelected
-                            ? 'bg-[#fff6ee] ring-1 ring-inset ring-[#F5913B] cursor-pointer'
-                            : 'bg-white active:bg-slate-50 cursor-pointer'
-                        }`}
-                      >
-                        <img
-                          src={product.image}
-                          alt={product.sku}
-                          loading="lazy"
-                          className="w-10 h-10 rounded border border-slate-200 object-contain bg-white shrink-0 p-0.5"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-[12.5px] text-slate-800">
-                              {product.sku}
-                            </span>
-                            {isOutOfStock && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">
-                                Out of Stock
-                              </span>
-                            )}
-                            {product.variations && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#eef2f6] text-[#1e3a5f] font-semibold">
-                                {product.variations.length} options
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11.5px] text-slate-800 truncate m-0">
-                            {product.description}
-                          </p>
-                        </div>
-                        <span className="font-semibold text-[12.5px] text-slate-800 shrink-0">
-                          ${product.price.toFixed(2)}
-                        </span>
-                      </div>
-                    )
-                  })
-                )}
-              </div>
-
-              {filteredProducts.length > 4 && (
-                <button
-                  type="button"
-                  onClick={() => setMobileSheetOpen(true)}
-                  className="w-full py-2 px-3 rounded-lg bg-[#333e48] hover:bg-black text-white font-semibold text-[12.5px] flex items-center justify-center gap-1.5 cursor-pointer border-0"
-                >
-                  <span>
-                    View all {filteredProducts.length} {activeStepDef.shortLabel.toLowerCase()}
-                  </span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Desktop: Inline Searchable 500-Product Catalog */}
-          <div className="hidden lg:block rounded-xl border border-[#ddd] bg-[#fafafa] p-3.5">
+        {/* LEFT COLUMN (Desktop Catalog + Floating Hover Viewer + Selected/Variations) */}
+        <div className="lg:col-span-4 space-y-3.5 relative z-20">
+          {/* Desktop: Clean SKU Catalog with Floating Hover Item Viewer */}
+          <div
+            ref={catalogContainerRef}
+            className="hidden lg:block relative rounded-xl border border-[#ddd] bg-[#fafafa] p-3.5"
+          >
             <div className="flex items-center justify-between mb-2">
               <h2 className="font-['Montserrat'] text-[14px] font-semibold text-slate-800 m-0">
                 {activeStepDef.shortLabel} Catalog
               </h2>
               <span className="text-[11px] font-semibold text-slate-800">
-                {allStepProducts.length} items
+                Showing {displayedProducts.length} of {allStepProducts.length}
               </span>
             </div>
             {renderProductList(false)}
+
+            {/* Floating Item Viewer on Hover (Stacked Layout) */}
+            {hoveredProduct && (
+              <div
+                onMouseEnter={() => {
+                  if (hoverCloseTimerRef.current) {
+                    window.clearTimeout(hoverCloseTimerRef.current)
+                    hoverCloseTimerRef.current = null
+                  }
+                }}
+                onMouseLeave={handleHoverLeave}
+                style={{ top: `${hoveredProduct.top}px` }}
+                className="hidden lg:block absolute left-[calc(100%+12px)] w-[290px] z-50 rounded-xl border border-[#ddd] bg-white p-3.5 shadow-xl"
+              >
+                <div className="flex flex-col gap-3">
+                  <img
+                    src={hoveredProduct.product.image}
+                    alt={hoveredProduct.product.sku}
+                    className="w-full h-48 rounded-lg border border-slate-200 object-contain bg-white p-2"
+                  />
+                  <div className="min-w-0">
+                    <span className="block font-bold text-[15px] text-slate-800">
+                      {hoveredProduct.product.sku}
+                    </span>
+                    <p className="text-[11.5px] text-slate-800 mt-1 mb-0 leading-snug">
+                      {hoveredProduct.product.description}
+                    </p>
+                    <a
+                      href={hoveredProduct.product.productUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-800 hover:text-[#F5913B] underline mt-2 transition-colors"
+                    >
+                      <span>View product details</span>
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
+                      </svg>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Variation Selector (only shown when active step's selected product has variations) */}
+          {currentSelection?.product.variations && (
+            <div
+              className={`rounded-xl border border-[#ddd] bg-white p-3.5 shadow-xs ${
+                variationFlash ? 'animate-variation-attention' : ''
+              }`}
+            >
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#333e48] mb-2">
+                {currentSelection.product.variationLabel || 'CHOOSE VARIATION'}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {currentSelection.product.variations.map((v) => {
+                  const activeVar = currentSelection.variationCode === v.code
+                  return (
+                    <button
+                      key={v.code}
+                      type="button"
+                      onClick={() => handleSelectVariation(activeStep, v.code)}
+                      className={`px-4 py-1.5 rounded-md font-bold text-[13px] border transition-colors cursor-pointer ${
+                        activeVar
+                          ? 'bg-[#1e3a5f] border-[#1e3a5f] text-white shadow-xs'
+                          : 'bg-white border-slate-300 text-[#333e48] hover:border-[#1e3a5f]'
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  )
+                })}
+              </div>
+              {currentSelection.product.variationNote && (
+                <p className="text-[11px] font-semibold text-slate-800 mt-2 mb-0">
+                  {currentSelection.product.variationNote}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Mobile: Quick-Pick Products + Browse All Trigger */}
+          <div className="lg:hidden rounded-xl border border-[#ddd] bg-white p-3.5 shadow-xs space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-bold text-slate-800">
+                {activeStepDef.shortLabel} ({allStepProducts.length} products)
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(true)}
+                className="text-[12px] font-semibold text-[#F5913B] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+              >
+                Browse all →
+              </button>
+            </div>
+
+            <div className="rounded-lg border border-[#e5e7eb] divide-y divide-[#f1f5f9] bg-white overflow-hidden">
+              {allStepProducts.slice(0, 4).map((product) => {
+                const isSelected = currentSelection?.product.id === product.id
+                const isOutOfStock = Boolean(product.outOfStock)
+                return (
+                  <div
+                    key={product.id}
+                    role="button"
+                    tabIndex={isOutOfStock ? -1 : 0}
+                    aria-disabled={isOutOfStock}
+                    onClick={() => {
+                      if (!isOutOfStock) handleSelectProduct(product)
+                    }}
+                    onKeyDown={(e) => {
+                      if (isOutOfStock) return
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        handleSelectProduct(product)
+                      }
+                    }}
+                    className={`w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 transition-colors ${
+                      isOutOfStock
+                        ? 'bg-slate-100 opacity-80 cursor-not-allowed'
+                        : isSelected
+                        ? 'bg-[#fff6ee] ring-1 ring-inset ring-[#F5913B] cursor-pointer'
+                        : 'bg-white active:bg-slate-50 cursor-pointer'
+                    }`}
+                  >
+                    <span className="font-bold text-[13px] text-slate-800">
+                      {product.sku}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {product.variations && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#eef2f6] text-[#1e3a5f] font-semibold">
+                          {product.variations.length} options
+                        </span>
+                      )}
+                      {isOutOfStock && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">
+                          Out of Stock
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={`View ${product.sku} details`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setMobileDetailProduct(product)
+                        }}
+                        className="p-1 rounded-full text-slate-800 hover:bg-slate-200/70 bg-transparent border-0 cursor-pointer"
+                      >
+                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="10" />
+                          <line x1="12" y1="16" x2="12" y2="12" />
+                          <line x1="12" y1="8" x2="12.01" y2="8" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {allStepProducts.length > 4 && (
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(true)}
+                className="w-full py-2 px-3 rounded-lg bg-[#333e48] hover:bg-black text-white font-semibold text-[12.5px] flex items-center justify-center gap-1.5 cursor-pointer border-0"
+              >
+                <span>
+                  View all {allStepProducts.length} {activeStepDef.shortLabel.toLowerCase()}
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Selected Assembly Items List */}
+          <div className="rounded-xl border border-[#ddd] bg-white p-3.5 shadow-xs">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                Selected Items
+              </span>
+              <span className="text-[11px] font-semibold text-slate-800">
+                {bomEntries.length} {bomEntries.length === 1 ? 'item' : 'items'}
+              </span>
+            </div>
+
+            {bomEntries.length === 0 ? (
+              <p className="text-[12.5px] text-slate-800 m-0 py-0.5">
+                No items selected yet.
+              </p>
+            ) : (
+              <ol className="list-none m-0 p-0 space-y-0.5">
+                {bomEntries.map(({ step, entry }, idx) => {
+                  const skuLabel = entry.variationCode
+                    ? `${entry.product.sku}-${entry.variationCode}`
+                    : entry.product.sku
+                  return (
+                    <li
+                      key={`${step.id}-${entry.product.id}-${entry.variationCode ?? ''}`}
+                      style={{ animationDelay: `${idx * 55}ms` }}
+                      className="py-0.5 flex items-center justify-between gap-2 text-[12.5px] leading-tight text-slate-800 animate-bom-row"
+                    >
+                      <span className="min-w-0 truncate">
+                        <strong className="mr-1.5">{idx + 1}.</strong>
+                        <span className="font-semibold">{skuLabel}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveStep(step.id)}
+                        title={`Remove ${skuLabel}`}
+                        aria-label={`Remove ${skuLabel}`}
+                        className="shrink-0 text-[16px] leading-none font-semibold text-rose-600 hover:text-rose-700 bg-transparent border-0 px-1.5 py-0.5 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
           </div>
         </div>
 
-        {/* RIGHT COLUMN (Center Composite Layered Preview + Catalog # + BOM + Cost/Actions) */}
-        <div className="lg:col-span-7 space-y-3.5">
+        {/* RIGHT COLUMN (Center Composite Layered Preview + Catalog # + Cost/Actions) */}
+        <div className="lg:col-span-8 space-y-3.5 relative z-10">
           {/* Layered Composite Assembly Preview */}
           <div className="rounded-xl border border-[#ddd] bg-white p-3.5 shadow-xs">
             <div className="flex items-center justify-between mb-1.5">
@@ -964,7 +911,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
               </span>
             </div>
 
-            <div className="relative w-full aspect-[2/1] bg-gradient-to-b from-slate-100 to-slate-200/70 rounded-lg border border-slate-200 overflow-hidden flex items-center justify-center">
+            <div className="relative isolate w-full aspect-[2/1] bg-gradient-to-b from-slate-100 to-slate-200/70 rounded-lg border border-slate-200 overflow-hidden flex items-center justify-center">
               {bomEntries.length === 0 ? (
                 <div className="text-center px-6">
                   <div className="text-[14px] font-semibold text-slate-800">
@@ -1037,27 +984,16 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
             </div>
           </div>
 
-          {/* Desktop Unit Cost + Labor Cost (Left) & Action Buttons (Right) */}
+          {/* Desktop Unit Cost (Left) & Action Buttons (Right) */}
           <div className="hidden lg:grid grid-cols-12 gap-4 items-start">
-            {/* Unit Cost + Labor Cost + Collapsible Quantity Dropdown */}
+            {/* Unit Cost + Collapsible Quantity Dropdown */}
             <div className="col-span-7 rounded-xl border border-[#ddd] bg-white p-3.5">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
-                    UNIT COST
-                  </span>
-                  <div className="font-['Montserrat'] text-[22px] font-bold text-slate-800 leading-none">
-                    <RollingNumber value={unitCost} />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
-                    LABOR COST
-                  </span>
-                  <div className="font-['Montserrat'] text-[16px] font-semibold text-slate-800 leading-none">
-                    <RollingNumber value={laborCost} />
-                  </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                  UNIT COST
+                </span>
+                <div className="font-['Montserrat'] text-[22px] font-bold text-slate-800 leading-none">
+                  <RollingNumber value={unitCost} />
                 </div>
               </div>
 
@@ -1075,7 +1011,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-slate-800">
                     <strong className="text-slate-800 font-semibold">
-                      <RollingNumber value={totalPerUnit * quantity} />
+                      <RollingNumber value={unitCost * quantity} />
                     </strong>
                     <span className="text-[10px]">{qtyDropdownOpen ? '▲' : '▼'}</span>
                   </span>
@@ -1159,7 +1095,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                     <div className="pt-1 flex items-center justify-between text-[12px] text-slate-800">
                       <span>Total ({quantity.toLocaleString()} units)</span>
                       <strong className="text-slate-900 text-[13px]">
-                        <RollingNumber value={totalPerUnit * quantity} />
+                        <RollingNumber value={unitCost * quantity} />
                       </strong>
                     </div>
                   </div>
@@ -1236,14 +1172,6 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                     <RollingNumber value={unitCost} />
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="font-bold uppercase tracking-wider text-[11px] text-slate-800">
-                    LABOR COST
-                  </span>
-                  <span className="font-['Montserrat'] font-semibold text-[14px] text-slate-800">
-                    <RollingNumber value={laborCost} />
-                  </span>
-                </div>
               </div>
 
               <div className="pt-2 border-t border-slate-100 space-y-2">
@@ -1305,7 +1233,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                     Total ({quantity.toLocaleString()} {quantity === 1 ? 'unit' : 'units'})
                   </span>
                   <strong className="font-['Montserrat'] font-bold text-[15px] text-slate-900">
-                    <RollingNumber value={totalPerUnit * quantity} />
+                    <RollingNumber value={unitCost * quantity} />
                   </strong>
                 </div>
               </div>
@@ -1323,7 +1251,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
             >
               <div>
                 <div className="text-[10px] font-bold uppercase text-slate-800 flex items-center gap-1">
-                  <span>{quantity > 1 ? `Total (${quantity})` : 'Unit + Labor'}</span>
+                  <span>{quantity > 1 ? `Total (${quantity})` : 'Unit Cost'}</span>
                   <svg
                     className={`w-3 h-3 transition-transform ${
                       mobileBreakdownOpen ? 'rotate-180' : ''
@@ -1340,7 +1268,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                   </svg>
                 </div>
                 <div className="font-['Montserrat'] font-bold text-[16px] text-slate-800 leading-none mt-0.5">
-                  <RollingNumber value={totalPerUnit * quantity} />
+                  <RollingNumber value={unitCost * quantity} />
                 </div>
               </div>
             </button>
@@ -1368,9 +1296,9 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
         </div>
       </div>
 
-      {/* Mobile Bottom Sheet for 500-Product Search */}
+      {/* Mobile Bottom Sheet for 500-Product List */}
       {mobileSheetOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end">
+        <div className="lg:hidden fixed inset-0 z-40 flex flex-col justify-end">
           <div
             className="fixed inset-0 bg-black/50"
             onClick={() => setMobileSheetOpen(false)}
@@ -1395,6 +1323,73 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
               </button>
             </div>
             {renderProductList(true)}
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Product Details Modal (triggered by ⓘ button) */}
+      {mobileDetailProduct && (
+        <div className="lg:hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/50"
+            onClick={() => setMobileDetailProduct(null)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-2xl border border-[#ddd] bg-white p-4 shadow-2xl">
+            <div className="flex items-center justify-between mb-3">
+              <span className="font-bold text-[16px] text-slate-800">
+                {mobileDetailProduct.sku}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileDetailProduct(null)}
+                aria-label="Close details"
+                className="text-[18px] leading-none font-semibold text-slate-800 bg-transparent border-0 p-1 cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <img
+                src={mobileDetailProduct.image}
+                alt={mobileDetailProduct.sku}
+                className="w-full h-48 rounded-lg border border-slate-200 object-contain bg-white p-2"
+              />
+
+              <p className="text-[12px] text-slate-800 m-0 leading-snug">
+                {mobileDetailProduct.description}
+              </p>
+
+              <a
+                href={mobileDetailProduct.productUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-800 hover:text-[#F5913B] underline transition-colors"
+              >
+                <span>View product details</span>
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+              </a>
+
+              <div className="pt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(mobileDetailProduct.outOfStock)}
+                  onClick={() => {
+                    handleSelectProduct(mobileDetailProduct)
+                    setMobileDetailProduct(null)
+                    setMobileSheetOpen(false)
+                  }}
+                  className="flex-1 py-2.5 px-4 rounded-lg bg-[#F5913B] hover:bg-[#e4812b] disabled:bg-slate-200 disabled:text-slate-600 text-white font-semibold text-[13px] uppercase tracking-wide transition-colors cursor-pointer disabled:cursor-not-allowed border-0"
+                >
+                  {mobileDetailProduct.outOfStock ? 'Out of Stock' : 'Select Product'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
