@@ -179,7 +179,7 @@ export function Header({ cartCount = 0 }: { cartCount?: number }) {
               className="hidden md:inline-block shrink-0"
             >
               <img
-                src="/images/fde-logo.webp"
+                src={`${import.meta.env.BASE_URL}images/fde-logo.webp`}
                 alt="Factory Direct Electrical"
                 width={257}
                 height={198}
@@ -194,7 +194,7 @@ export function Header({ cartCount = 0 }: { cartCount?: number }) {
             className="md:hidden inline-block shrink-0"
           >
             <img
-              src="/images/fde-logo.webp"
+              src={`${import.meta.env.BASE_URL}images/fde-logo.webp`}
               alt="Factory Direct Electrical"
               width={257}
               height={198}
@@ -238,7 +238,7 @@ export function Header({ cartCount = 0 }: { cartCount?: number }) {
                 className="inline-block shrink-0"
               >
                 <img
-                  src="/images/fde-logo.webp"
+                  src={`${import.meta.env.BASE_URL}images/fde-logo.webp`}
                   alt="Factory Direct Electrical"
                   width={257}
                   height={198}

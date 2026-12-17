@@ -76,3 +76,30 @@
 .animate-viewer-pop {
   animation: viewerPop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+@keyframes variationAttention {
+  0% {
+    background-color: transparent;
+    box-shadow: 0 0 0 0 rgba(245, 145, 59, 0);
+  }
+  20% {
+    background-color: #ffe8d1;
+    box-shadow: 0 0 0 2px rgba(245, 145, 59, 0.85);
+  }
+  45% {
+    background-color: #fff6ee;
+    box-shadow: 0 0 0 1px rgba(245, 145, 59, 0.4);
+  }
+  68% {
+    background-color: #ffe8d1;
+    box-shadow: 0 0 0 2px rgba(245, 145, 59, 0.85);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 0 rgba(245, 145, 59, 0);
+  }
+}
+
+.animate-variation-attention {
+  animation: variationAttention 1100ms ease-in-out both;
+}

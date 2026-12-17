@@ -70,7 +70,7 @@ export function Footer() {
         <div className="w-full bg-[#333e48] px-[15px] py-[28px] flex flex-col items-center text-center">
           <div className="mb-[14px]">
             <img
-              src="/images/fde-logo.webp"
+              src={`${import.meta.env.BASE_URL}images/fde-logo.webp`}
               alt="Factory Direct Electrical"
               width={257}
               height={198}
@@ -132,7 +132,7 @@ export function Footer() {
             <div className="col-span-5">
               <div className="mb-[22px]">
                 <img
-                  src="/images/fde-logo.webp"
+                  src={`${import.meta.env.BASE_URL}images/fde-logo.webp`}
                   alt="Factory Direct Electrical"
                   width={257}
                   height={198}
@@ -254,7 +254,7 @@ export function Footer() {
 
             <div className="shrink-0">
               <img
-                src="/images/alowed-cards.webp"
+                src={`${import.meta.env.BASE_URL}images/alowed-cards.webp`}
                 alt="Accepted payment methods"
                 width={324}
                 height={38}

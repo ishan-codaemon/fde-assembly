@@ -58,6 +58,21 @@ const typedCatalog = catalogData as AssemblyCatalogSchema
 
 export const ASSEMBLY_STEPS: StepDefinition[] = typedCatalog.steps
 
+function withBaseUrl(path: string): string {
+  if (path.startsWith('/')) {
+    return `${import.meta.env.BASE_URL}${path.slice(1)}`
+  }
+  return path
+}
+
 export function getProductsForStep(stepId: StepId): AssemblyProduct[] {
-  return typedCatalog.productsByStep[stepId] ?? []
+  const list = typedCatalog.productsByStep[stepId] ?? []
+  return list.map((product) => ({
+    ...product,
+    image: withBaseUrl(product.image),
+    variations: product.variations?.map((v) => ({
+      ...v,
+      image: withBaseUrl(v.image),
+    })),
+  }))
 }
