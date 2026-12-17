@@ -436,10 +436,10 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
             setVisibleCount(PAGE_SIZE)
           }}
           placeholder={`Search ${allStepProducts.length} ${activeStepDef.shortLabel.toLowerCase()} by SKU or name...`}
-          className="w-full h-[40px] pl-9 pr-3 text-[13px] rounded-lg border border-[#ccc] bg-white text-[#333e48] placeholder:text-slate-500 focus:outline-none focus:border-[#F5913B]"
+          className="w-full h-[40px] pl-9 pr-3 text-[13px] rounded-lg border border-[#ccc] bg-white text-slate-800 placeholder:text-slate-800/70 focus:outline-none focus:border-[#F5913B]"
         />
         <svg
-          className="w-4 h-4 text-slate-600 absolute left-3 top-3 pointer-events-none"
+          className="w-4 h-4 text-slate-800 absolute left-3 top-3 pointer-events-none"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -450,7 +450,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
         </svg>
       </div>
 
-      <div className="flex items-center justify-between text-[12px] text-slate-600 mb-2">
+      <div className="flex items-center justify-between text-[12px] text-slate-800 mb-2">
         <span>
           Showing {displayedProducts.length} of {filteredProducts.length} products
         </span>
@@ -546,12 +546,12 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                       </span>
                     )}
                   </div>
-                  <p className="text-[12px] text-slate-600 truncate m-0">
+                  <p className={`text-[12px] truncate m-0 ${isOutOfStock ? 'text-slate-600' : 'text-slate-800'}`}>
                     {product.description}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-semibold text-[13px] text-[#333e48]">
+                  <span className="font-semibold text-[13px] text-slate-800">
                     ${product.price.toFixed(2)}
                   </span>
                   <a
@@ -561,7 +561,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                     title={`View ${product.sku} details`}
                     aria-label={`View ${product.sku} product page`}
                     onClick={(e) => e.stopPropagation()}
-                    className="p-1 rounded text-slate-600 hover:text-[#F5913B] hover:bg-slate-100 transition-colors"
+                    className="p-1 rounded text-slate-800 hover:text-[#F5913B] hover:bg-slate-100 transition-colors"
                   >
                     <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
@@ -598,7 +598,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
           <h1 className="font-['Montserrat'] text-[20px] lg:text-[24px] font-bold text-[#333e48] m-0">
             Prefab Assembly Configurator
           </h1>
-          <p className="text-[13px] text-slate-600 m-0">
+          <p className="text-[13px] text-slate-800 m-0">
             Build your custom electrical assembly step by step. Start by selecting a bracket.
           </p>
         </div>
@@ -614,7 +614,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
               setActiveStep('brackets')
               setAddedBanner(null)
             }}
-            className="self-start sm:self-auto text-[12px] font-semibold text-slate-600 hover:text-red-600 underline cursor-pointer bg-transparent border-0 p-0"
+            className="self-start sm:self-auto text-[12px] font-semibold text-slate-800 hover:text-red-600 underline cursor-pointer bg-transparent border-0 p-0"
           >
             Reset Assembly
           </button>
@@ -753,14 +753,14 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                         : ''}
                     </span>
                   </div>
-                  <p className="text-[12.5px] text-slate-600 mt-1 mb-0 leading-snug">
+                  <p className="text-[12.5px] text-slate-800 mt-1 mb-0 leading-snug">
                     {currentSelection.product.description}
                   </p>
                   <a
                     href={currentSelection.product.productUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#333e48] hover:text-[#F5913B] underline mt-1.5 transition-colors"
+                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-800 hover:text-[#F5913B] underline mt-1.5 transition-colors"
                   >
                     <span>View product details</span>
                     <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -772,9 +772,9 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                 </div>
               </div>
             ) : (
-              <div className="py-4 text-center text-[13px] text-slate-600">
+              <div className="py-4 text-center text-[13px] text-slate-800">
                 Select a product from{' '}
-                <strong className="text-[#333e48]">{activeStepDef.shortLabel}</strong>{' '}
+                <strong className="text-slate-900">{activeStepDef.shortLabel}</strong>{' '}
                 to add it to the assembly.
               </div>
             )}
@@ -809,7 +809,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                   })}
                 </div>
                 {currentSelection.product.variationNote && (
-                  <p className="text-[11px] font-semibold text-slate-600 mt-2 mb-0">
+                  <p className="text-[11px] font-semibold text-slate-800 mt-2 mb-0">
                     {currentSelection.product.variationNote}
                   </p>
                 )}
@@ -836,10 +836,10 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
           {/* Desktop: Inline Searchable 500-Product Catalog */}
           <div className="hidden lg:block rounded-xl border border-[#ddd] bg-[#fafafa] p-3.5">
             <div className="flex items-center justify-between mb-2">
-              <h2 className="font-['Montserrat'] text-[14px] font-semibold text-[#333e48] m-0">
+              <h2 className="font-['Montserrat'] text-[14px] font-semibold text-slate-800 m-0">
                 {activeStepDef.shortLabel} Catalog
               </h2>
-              <span className="text-[11px] font-semibold text-slate-600">
+              <span className="text-[11px] font-semibold text-slate-800">
                 {allStepProducts.length} items
               </span>
             </div>
@@ -852,10 +852,10 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
           {/* Layered Composite Assembly Preview */}
           <div className="rounded-xl border border-[#ddd] bg-white p-3.5 shadow-xs">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
                 Assembly Preview
               </span>
-              <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] font-medium text-slate-800 bg-slate-100 px-2 py-0.5 rounded-full">
                 {bomEntries.length} {bomEntries.length === 1 ? 'layer' : 'layers'} stacked
               </span>
             </div>
@@ -863,10 +863,10 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
             <div className="relative w-full aspect-[2/1] bg-gradient-to-b from-slate-100 to-slate-200/70 rounded-lg border border-slate-200 overflow-hidden flex items-center justify-center">
               {bomEntries.length === 0 ? (
                 <div className="text-center px-6">
-                  <div className="text-[14px] font-semibold text-slate-600">
+                  <div className="text-[14px] font-semibold text-slate-800">
                     No components selected yet
                   </div>
-                  <p className="text-[12px] text-slate-600 mt-1 mb-0">
+                  <p className="text-[12px] text-slate-800 mt-1 mb-0">
                     Choose a bracket to start stacking assembly layers.
                   </p>
                 </div>
@@ -899,10 +899,10 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
             {/* Catalog Number Bar */}
             <div className="relative mt-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 pr-16">
               <div className="min-w-0">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600 mr-2">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-800 mr-2">
                   SKU:
                 </span>
-                <span className="font-mono font-bold text-[13px] lg:text-[14px] text-[#333e48] break-all">
+                <span className="font-mono font-bold text-[13px] lg:text-[14px] text-slate-800 break-all">
                   {catalogNumber}
                 </span>
               </div>
@@ -910,7 +910,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                 <button
                   type="button"
                   onClick={handleCopyCatalog}
-                  className="absolute top-1.5 right-2 inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded text-slate-600 hover:text-[#333e48] hover:bg-slate-200/60 bg-transparent border-0 transition-colors cursor-pointer"
+                  className="absolute top-1.5 right-2 inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded text-slate-800 hover:text-[#F5913B] hover:bg-slate-200/60 bg-transparent border-0 transition-colors cursor-pointer"
                 >
                   {copiedSku ? (
                     <>
@@ -939,19 +939,19 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
             <div className="col-span-7 rounded-xl border border-[#ddd] bg-white p-3.5">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
                     UNIT COST
                   </span>
-                  <div className="font-['Montserrat'] text-[22px] font-bold text-[#333e48] leading-none">
+                  <div className="font-['Montserrat'] text-[22px] font-bold text-slate-800 leading-none">
                     <RollingNumber value={unitCost} />
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
                     LABOR COST
                   </span>
-                  <div className="font-['Montserrat'] text-[16px] font-semibold text-[#333e48] leading-none">
+                  <div className="font-['Montserrat'] text-[16px] font-semibold text-slate-800 leading-none">
                     <RollingNumber value={laborCost} />
                   </div>
                 </div>
@@ -963,14 +963,14 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                   type="button"
                   onClick={() => setQtyDropdownOpen((prev) => !prev)}
                   aria-expanded={qtyDropdownOpen}
-                  className="w-full flex items-center justify-between text-[12px] py-1 px-1.5 rounded-md hover:bg-slate-50 transition-colors cursor-pointer bg-transparent border-0 text-[#333e48]"
+                  className="w-full flex items-center justify-between text-[12px] py-1 px-1.5 rounded-md hover:bg-slate-50 transition-colors cursor-pointer bg-transparent border-0 text-slate-800"
                 >
                   <span className="font-semibold inline-flex items-center gap-1.5">
                     <span>Qty:</span>
                     <RollingNumber value={quantity} prefix="" decimals={0} className="font-bold" />
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-slate-500">
-                    <strong className="text-[#333e48] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-slate-800">
+                    <strong className="text-slate-800 font-semibold">
                       <RollingNumber value={totalPerUnit * quantity} />
                     </strong>
                     <span className="text-[10px]">{qtyDropdownOpen ? '▲' : '▼'}</span>
@@ -980,12 +980,12 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                 {qtyDropdownOpen && (
                   <div className="mt-2 space-y-2 pt-2 border-t border-slate-100">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-slate-500">Adjust Quantity</span>
+                      <span className="font-semibold text-slate-800">Adjust Quantity</span>
                       {quantity > 1 && (
                         <button
                           type="button"
                           onClick={() => setQuantity(1)}
-                          className="font-medium text-slate-400 hover:text-[#333e48] bg-transparent border-0 p-0 cursor-pointer"
+                          className="font-medium text-slate-800 hover:text-red-600 underline bg-transparent border-0 p-0 cursor-pointer"
                         >
                           Reset
                         </button>
@@ -1052,9 +1052,9 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
                       ))}
                     </div>
 
-                    <div className="pt-1 flex items-center justify-between text-[12px] text-slate-600">
+                    <div className="pt-1 flex items-center justify-between text-[12px] text-slate-800">
                       <span>Total ({quantity.toLocaleString()} units)</span>
-                      <strong className="text-[#333e48] text-[13px]">
+                      <strong className="text-slate-900 text-[13px]">
                         <RollingNumber value={totalPerUnit * quantity} />
                       </strong>
                     </div>
@@ -1104,7 +1104,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#ddd] px-3 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-[10px] font-bold uppercase text-slate-600">
+            <div className="text-[10px] font-bold uppercase text-slate-800">
               {quantity > 1 ? `Total (${quantity})` : 'Unit + Labor'}
             </div>
             <div className="font-['Montserrat'] font-bold text-[16px] text-[#333e48] leading-none">
