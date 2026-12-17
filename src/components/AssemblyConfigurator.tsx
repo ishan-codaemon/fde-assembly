@@ -61,6 +61,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
   const [variationFlash, setVariationFlash] = useState(false)
   const [editingQty, setEditingQty] = useState(false)
   const [qtyDropdownOpen, setQtyDropdownOpen] = useState(false)
+  const [mobileBreakdownOpen, setMobileBreakdownOpen] = useState(false)
   const [slideDirection, setSlideDirection] = useState<'forward' | 'backward'>('forward')
   const prevStepIdxRef = useRef<number>(
     ASSEMBLY_STEPS.findIndex((s) => s.id === initial.activeStep)
@@ -591,7 +592,7 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
   )
 
   return (
-    <section className="max-w-[1200px] w-full mx-auto px-[15px] py-5 lg:py-7 pb-24 lg:pb-10">
+    <section className="max-w-[1200px] w-full mx-auto px-[15px] py-3 lg:py-6 pb-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <div>
@@ -816,20 +817,123 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
               </div>
             )}
 
-            {/* Mobile: Button to open 500-product search bottom sheet */}
-            <div className="mt-3 lg:hidden">
-              <button
-                type="button"
-                onClick={() => setMobileSheetOpen(true)}
-                className="w-full py-2.5 px-4 rounded-lg bg-[#333e48] hover:bg-black text-white font-semibold text-[13px] flex items-center justify-between cursor-pointer border-0"
-              >
-                <span>
-                  {currentSelection ? 'Change' : 'Select'} {activeStepDef.shortLabel}
+            {/* Mobile: Inline Search + Top Quick-Pick Products + Browse All Trigger */}
+            <div className="mt-3 pt-3 border-t border-slate-100 lg:hidden space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-bold text-slate-800">
+                  {activeStepDef.shortLabel} ({allStepProducts.length} products)
                 </span>
-                <span className="text-[11px] bg-white/15 px-2 py-0.5 rounded">
-                  Search {allStepProducts.length} items
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetOpen(true)}
+                  className="text-[12px] font-semibold text-[#F5913B] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  Browse all →
+                </button>
+              </div>
+
+              <div className="relative">
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setVisibleCount(PAGE_SIZE)
+                  }}
+                  placeholder={`Search ${allStepProducts.length} ${activeStepDef.shortLabel.toLowerCase()}...`}
+                  className="w-full h-[38px] pl-9 pr-3 text-[13px] rounded-lg border border-[#ccc] bg-white text-slate-800 placeholder:text-slate-800/70 focus:outline-none focus:border-[#F5913B]"
+                />
+                <svg
+                  className="w-4 h-4 text-slate-800 absolute left-3 top-2.5 pointer-events-none"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+              </div>
+
+              <div className="rounded-lg border border-[#e5e7eb] divide-y divide-[#f1f5f9] bg-white overflow-hidden">
+                {filteredProducts.length === 0 ? (
+                  <div className="p-4 text-center text-[12px] text-slate-800">
+                    No matching products for "{searchQuery}".
+                  </div>
+                ) : (
+                  filteredProducts.slice(0, 4).map((product) => {
+                    const isSelected = currentSelection?.product.id === product.id
+                    const isOutOfStock = Boolean(product.outOfStock)
+                    return (
+                      <div
+                        key={product.id}
+                        role="button"
+                        tabIndex={isOutOfStock ? -1 : 0}
+                        aria-disabled={isOutOfStock}
+                        onClick={() => {
+                          if (!isOutOfStock) handleSelectProduct(product)
+                        }}
+                        onKeyDown={(e) => {
+                          if (isOutOfStock) return
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            handleSelectProduct(product)
+                          }
+                        }}
+                        className={`w-full text-left p-2.5 flex items-center gap-2.5 transition-colors ${
+                          isOutOfStock
+                            ? 'bg-slate-100 opacity-80 cursor-not-allowed'
+                            : isSelected
+                            ? 'bg-[#fff6ee] ring-1 ring-inset ring-[#F5913B] cursor-pointer'
+                            : 'bg-white active:bg-slate-50 cursor-pointer'
+                        }`}
+                      >
+                        <img
+                          src={product.image}
+                          alt={product.sku}
+                          loading="lazy"
+                          className="w-10 h-10 rounded border border-slate-200 object-contain bg-white shrink-0 p-0.5"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-[12.5px] text-slate-800">
+                              {product.sku}
+                            </span>
+                            {isOutOfStock && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">
+                                Out of Stock
+                              </span>
+                            )}
+                            {product.variations && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#eef2f6] text-[#1e3a5f] font-semibold">
+                                {product.variations.length} options
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11.5px] text-slate-800 truncate m-0">
+                            {product.description}
+                          </p>
+                        </div>
+                        <span className="font-semibold text-[12.5px] text-slate-800 shrink-0">
+                          ${product.price.toFixed(2)}
+                        </span>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+
+              {filteredProducts.length > 4 && (
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetOpen(true)}
+                  className="w-full py-2 px-3 rounded-lg bg-[#333e48] hover:bg-black text-white font-semibold text-[12.5px] flex items-center justify-center gap-1.5 cursor-pointer border-0"
+                >
+                  <span>
+                    View all {filteredProducts.length} {activeStepDef.shortLabel.toLowerCase()}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1100,42 +1204,166 @@ export function AssemblyConfigurator({ onAddToCart }: AssemblyConfiguratorProps)
         </div>
       </div>
 
-      {/* Mobile Sticky Bottom Action Bar */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#ddd] px-3 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="text-[10px] font-bold uppercase text-slate-800">
-              {quantity > 1 ? `Total (${quantity})` : 'Unit + Labor'}
-            </div>
-            <div className="font-['Montserrat'] font-bold text-[16px] text-[#333e48] leading-none">
-              <RollingNumber value={totalPerUnit * quantity} />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => q + 100)}
-              className="h-9 px-2 rounded-lg border border-slate-300 bg-slate-50 text-[#333e48] font-semibold text-[11px] cursor-pointer"
-            >
-              +100
-            </button>
-            <input
-              type="number"
-              min={1}
-              aria-label="Quantity"
-              value={quantity}
-              onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-              className="w-14 h-9 px-1 rounded-lg border border-slate-300 text-center text-[13px] font-semibold text-[#333e48]"
+      {/* Mobile Sticky Bottom Action Bar + Expandable Price & Quantity Breakdown */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30">
+        {mobileBreakdownOpen && (
+          <>
+            <div
+              className="fixed inset-0 bg-black/30 -z-10"
+              onClick={() => setMobileBreakdownOpen(false)}
+              aria-hidden="true"
             />
+            <div className="bg-white border-t border-x border-[#ddd] rounded-t-2xl px-4 py-3.5 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <span className="font-['Montserrat'] font-bold text-[13px] text-slate-800">
+                  Price &amp; Quantity Breakdown
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileBreakdownOpen(false)}
+                  className="text-[12px] font-semibold text-slate-800 hover:text-[#F5913B] bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  Close ✕
+                </button>
+              </div>
+
+              <div className="space-y-1.5 text-[12.5px]">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold uppercase tracking-wider text-[11px] text-slate-800">
+                    UNIT COST
+                  </span>
+                  <span className="font-['Montserrat'] font-bold text-[15px] text-slate-800">
+                    <RollingNumber value={unitCost} />
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-bold uppercase tracking-wider text-[11px] text-slate-800">
+                    LABOR COST
+                  </span>
+                  <span className="font-['Montserrat'] font-semibold text-[14px] text-slate-800">
+                    <RollingNumber value={laborCost} />
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 space-y-2">
+                <div className="flex items-center justify-between text-[11.5px]">
+                  <span className="font-semibold text-slate-800">Quantity</span>
+                  {quantity > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setQuantity(1)}
+                      className="font-medium text-slate-800 hover:text-red-600 underline bg-transparent border-0 p-0 cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Decrease quantity"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    className="w-8 h-8 rounded-md border border-slate-300 bg-white text-slate-800 font-bold text-[15px] cursor-pointer"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    min={1}
+                    aria-label="Quantity"
+                    value={quantity}
+                    onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                    className="flex-1 min-w-0 h-8 px-2 rounded-md border border-slate-300 bg-white text-[13px] font-bold text-center text-slate-800"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Increase quantity"
+                    onClick={() => setQuantity((q) => q + 1)}
+                    className="w-8 h-8 rounded-md border border-slate-300 bg-white text-slate-800 font-bold text-[15px] cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {[10, 50, 100, 500].map((inc) => (
+                    <button
+                      key={inc}
+                      type="button"
+                      onClick={() => setQuantity((q) => q + inc)}
+                      className="flex-1 min-w-[44px] py-1 px-1.5 rounded border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-800 cursor-pointer"
+                    >
+                      +{inc}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[13px] text-slate-800">
+                  <span className="font-semibold">
+                    Total ({quantity.toLocaleString()} {quantity === 1 ? 'unit' : 'units'})
+                  </span>
+                  <strong className="font-['Montserrat'] font-bold text-[15px] text-slate-900">
+                    <RollingNumber value={totalPerUnit * quantity} />
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        <div className="bg-white border-t border-[#ddd] px-3 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              disabled={bomEntries.length === 0}
-              onClick={handleAddToCart}
-              className="h-9 px-3.5 rounded-lg bg-[#F5913B] hover:bg-[#e4812b] disabled:bg-slate-200 disabled:text-slate-600 text-white font-semibold text-[12px] uppercase cursor-pointer disabled:cursor-not-allowed border-0"
+              onClick={() => setMobileBreakdownOpen((prev) => !prev)}
+              aria-expanded={mobileBreakdownOpen}
+              className="flex items-center gap-2 text-left bg-transparent border-0 p-0 cursor-pointer"
             >
-              Add to Cart
+              <div>
+                <div className="text-[10px] font-bold uppercase text-slate-800 flex items-center gap-1">
+                  <span>{quantity > 1 ? `Total (${quantity})` : 'Unit + Labor'}</span>
+                  <svg
+                    className={`w-3 h-3 transition-transform ${
+                      mobileBreakdownOpen ? 'rotate-180' : ''
+                    }`}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="18 15 12 9 6 15" />
+                  </svg>
+                </div>
+                <div className="font-['Montserrat'] font-bold text-[16px] text-slate-800 leading-none mt-0.5">
+                  <RollingNumber value={totalPerUnit * quantity} />
+                </div>
+              </div>
             </button>
+
+            <div className="flex items-center gap-1.5">
+              {nextEnabledStep && (
+                <button
+                  type="button"
+                  onClick={handleContinueBuild}
+                  className="h-9 px-2.5 rounded-lg bg-white border border-[#333e48] text-slate-800 font-semibold text-[11.5px] uppercase cursor-pointer"
+                >
+                  Continue
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={bomEntries.length === 0}
+                onClick={handleAddToCart}
+                className="h-9 px-3.5 rounded-lg bg-[#F5913B] hover:bg-[#e4812b] disabled:bg-slate-200 disabled:text-slate-600 text-white font-semibold text-[12px] uppercase cursor-pointer disabled:cursor-not-allowed border-0"
+              >
+                Add to Cart
+              </button>
+            </div>
           </div>
         </div>
       </div>

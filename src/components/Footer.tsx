@@ -66,7 +66,6 @@ export function Footer() {
     <footer id="colophon" className="w-full">
       {/* Handheld / Mobile Footer (< 1024px) */}
       <div className="lg:hidden">
-        <div className="w-full h-[44px] bg-[#f2f2f2]" />
         <div className="w-full bg-[#333e48] px-[15px] py-[28px] flex flex-col items-center text-center">
           <div className="mb-[14px]">
             <img
