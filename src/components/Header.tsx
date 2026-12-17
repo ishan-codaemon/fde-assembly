@@ -91,7 +91,7 @@ function ListUlIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   )
 }
 
-export function Header() {
+export function Header({ cartCount = 0 }: { cartCount?: number }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [departmentsOpen, setDepartmentsOpen] = useState(false)
 
@@ -221,7 +221,7 @@ export function Header() {
             >
               <BagIcon className="w-[22px] h-[22px]" />
               <span className="absolute -top-[6px] -right-[8px] w-[18px] h-[18px] rounded-full bg-[#ED903B] text-white text-[11px] font-bold leading-[18px] text-center shadow-[0_3px_10px_rgba(237,144,59,0.5)]">
-                0
+                {cartCount}
               </span>
             </a>
           </div>
@@ -284,7 +284,7 @@ export function Header() {
               >
                 <BagIcon className="w-[22px] h-[22px]" />
                 <span className="absolute -top-[5px] -right-[10px] w-[20px] h-[20px] rounded-full bg-[#ED903B] text-white text-[12px] font-bold leading-[20px] text-center shadow-[0_5px_15px_rgba(237,144,59,0.5)]">
-                  0
+                  {cartCount}
                 </span>
               </a>
             </div>

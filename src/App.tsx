@@ -1,15 +1,21 @@
+import { useState } from 'react'
 import { Header } from './components/Header'
 import { Footer } from './components/Footer'
+import { AssemblyConfigurator } from './components/AssemblyConfigurator'
 
 function App() {
+  const [cartCount, setCartCount] = useState(0)
+
+  const handleAddToCart = (qty: number) => {
+    setCartCount((prev) => prev + qty)
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#333e48]">
-      <Header />
+      <Header cartCount={cartCount} />
 
-      <main className="flex-1 max-w-[1200px] w-full mx-auto px-[15px] py-12">
-        <div className="rounded-lg border border-dashed border-slate-300 p-10 text-center text-slate-500">
-          Page content area
-        </div>
+      <main className="flex-1 bg-[#f9fafb]">
+        <AssemblyConfigurator onAddToCart={handleAddToCart} />
       </main>
 
       <Footer />
